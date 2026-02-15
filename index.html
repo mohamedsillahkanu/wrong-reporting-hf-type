@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICF-SL Wrong Reporting Cleaner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { margin: 0; padding: 20px; background-color: #ffffff; font-family: 'Oswald', Arial, sans-serif; color: #000000; font-weight: 500; }
+        .page-container { width: 100%; max-width: 1200px; margin: 0 auto; }
+
+        /* Header */
+        .page-header { background-color: #004080; color: #ffffff; padding: 25px 30px; text-align: center; border-radius: 8px 8px 0 0; }
+        .logo-row { display: flex; justify-content: center; align-items: center; gap: 30px; margin-bottom: 15px; }
+        .logo-box { background: #ffffff; border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; }
+        .logo-box img { width: 100px; height: auto; border-radius: 6px; }
+        .page-header h3 { margin: 12px 0 5px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+        .page-header .tagline { margin: 0; font-size: 10px; font-weight: 500; font-style: italic; }
+        .page-header h1 { margin: 20px 0 10px; font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+        .page-header .subtitle { font-size: 14px; font-weight: 500; }
+
+        /* Steps bar */
+        .steps-bar { background: #fff; border: 4px double #004080; border-top: none; padding: 15px 20px; display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .step-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #999; }
+        .step-item.active { color: #004080; font-weight: 700; }
+        .step-item.done { color: #28a745; }
+        .step-num { width: 32px; height: 32px; border-radius: 50%; background: #e0e0e0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+        .step-item.active .step-num { background: #004080; color: #fff; }
+        .step-item.done .step-num { background: #28a745; color: #fff; }
+        .step-line { width: 40px; height: 3px; background: #e0e0e0; }
+        .step-line.done { background: #28a745; }
+
+        /* Cards */
+        .card { border: 4px double #004080; border-radius: 12px; padding: 12px; background-color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .card-inner { padding: 20px; }
+        .section-hdr { background-color: #004080; color: #ffffff; padding: 15px 20px; margin-bottom: 20px; border-radius: 6px; display: flex; align-items: center; gap: 15px; }
+        .section-hdr .num { background: #ffffff; color: #004080; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+        .section-hdr .title { font-size: 18px; font-weight: 700; }
+
+        /* Upload */
+        .upload-box { background: #f8f9fa; padding: 3rem; border-radius: 8px; border: 3px dashed #004080; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-box:hover { background: #e7f3ff; }
+        .upload-box.loaded { border-style: solid; border-color: #28a745; background: #d4edda; }
+        .upload-box h4 { color: #004080; margin-bottom: 0.5rem; font-size: 18px; }
+        .upload-box p { font-size: 13px; color: #666; }
+        .upload-box input { display: none; }
+        .upload-status { font-size: 14px; font-weight: 700; margin-top: 15px; }
+        .upload-status.ok { color: #28a745; }
+
+        /* Form */
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 700; color: #004080; font-size: 13px; }
+        .form-control { width: 100%; padding: 12px 14px; border: 2px solid #004080; border-radius: 6px; font-size: 14px; font-family: 'Oswald', Arial, sans-serif; }
+        .form-control:focus { outline: none; border-color: #0056b3; box-shadow: 0 0 0 3px rgba(0,64,128,0.2); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+
+        /* Rules */
+        .rule-card { background: #fff; border: 2px solid #004080; border-radius: 8px; padding: 20px; margin: 15px 0; }
+        .rule-card h5 { color: #004080; font-size: 14px; margin-bottom: 10px; }
+        .add-rule-btn { padding: 10px 20px; background: #e7f3ff; border: 2px dashed #004080; border-radius: 6px; cursor: pointer; font-weight: 700; color: #004080; font-family: 'Oswald', Arial, sans-serif; font-size: 13px; transition: all 0.2s; text-align: center; margin-top: 10px; }
+        .add-rule-btn:hover { background: #004080; color: #fff; border-style: solid; }
+        .remove-rule-btn { padding: 6px 12px; background: #dc3545; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: 700; font-family: 'Oswald', Arial, sans-serif; font-size: 11px; }
+        .checkbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 15px; background: #fff; border: 2px solid #004080; border-radius: 6px; max-height: 250px; overflow-y: auto; }
+        .checkbox-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 13px; }
+        .checkbox-item:hover { border-color: #004080; background: #e7f3ff; }
+        .checkbox-item.selected { border-color: #28a745; background: #d4edda; }
+        .checkbox-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: #28a745; cursor: pointer; }
+        .checkbox-item label { cursor: pointer; flex: 1; }
+
+        /* Config box */
+        .config-card { background: #f8f9fa; padding: 1.5rem; border-radius: 8px; border: 2px solid #004080; margin: 1rem 0; }
+        .config-card h4 { color: #004080; margin-bottom: 1rem; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+        .config-card.highlight { background: #e7f3ff; }
+        .config-card.warning-card { background: #fff3cd; border-color: #ffc107; }
+
+        /* Methodology */
+        .methodology-box { background: #e7f3ff; border: 3px solid #004080; border-radius: 8px; padding: 25px; margin-bottom: 25px; }
+        .methodology-box h3 { color: #004080; font-size: 18px; margin-bottom: 15px; border-bottom: 3px solid #004080; padding-bottom: 10px; }
+        .methodology-box p, .methodology-box li { font-size: 13px; color: #333; line-height: 1.7; }
+        .methodology-box ul { margin-left: 25px; margin-top: 10px; }
+
+        /* Buttons */
+        .btn { padding: 12px 20px; border: 2px solid #004080; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; text-transform: uppercase; font-family: 'Oswald', Arial, sans-serif; transition: all 0.2s; margin: 4px; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: #004080; color: #fff; }
+        .btn-primary:hover { background: #0056b3; }
+        .btn-secondary { background: #fff; color: #004080; }
+        .btn-secondary:hover { background: #004080; color: #fff; }
+        .btn-success { background: #28a745; color: #fff; border-color: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .btn-danger { background: #dc3545; color: #fff; border-color: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-lg { padding: 16px 32px; font-size: 15px; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .button-group { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 25px; }
+
+        /* Alerts */
+        .alert { padding: 1rem; border-radius: 6px; margin: 1rem 0; font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+        .alert-success { background: #d4edda; border: 2px solid #28a745; color: #155724; }
+        .alert-error { background: #f8d7da; border: 2px solid #dc3545; color: #721c24; }
+        .alert-info { background: #e7f3ff; border: 2px solid #004080; color: #004080; }
+
+        /* Summary cards */
+        .summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .summary-card { background: #f8f9fa; border: 3px solid #004080; border-radius: 8px; padding: 20px; text-align: center; }
+        .summary-card .value { font-size: 32px; font-weight: 700; color: #004080; }
+        .summary-card .label { font-size: 11px; color: #666; margin-top: 5px; font-weight: 600; }
+
+        /* Table */
+        .table-container { max-height: 400px; overflow: auto; border: 2px solid #004080; border-radius: 8px; margin: 1rem 0; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .data-table th, .data-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        .data-table th { background: #004080; color: #fff; font-weight: 700; position: sticky; top: 0; z-index: 10; }
+        .data-table tr:hover { background: #e7f3ff; }
+        .data-table tr:nth-child(even) { background: #f8f9fa; }
+
+        /* Loading */
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; }
+        .loading-overlay.hidden { display: none; }
+        .loading-spinner { width: 70px; height: 70px; border: 5px solid #e7f3ff; border-top: 5px solid #004080; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1.5rem; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { font-size: 1.5rem; font-weight: 700; color: #004080; }
+        .loading-progress { width: 250px; height: 8px; background: #e7f3ff; border-radius: 4px; margin-top: 15px; overflow: hidden; }
+        .loading-progress-bar { height: 100%; background: #ffc107; border-radius: 4px; transition: width 0.3s; }
+
+        .hidden { display: none !important; }
+        .page-footer { background-color: #004080; color: #ffffff; padding: 20px 30px; text-align: center; font-size: 13px; line-height: 1.7; font-weight: 500; border-radius: 0 0 8px 8px; }
+        .page-footer p { margin: 6px 0 0; font-size: 12px; color: #ffffff; }
+
+        /* Icons */
+        .icon { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
+        .icon-lg { width: 24px; height: 24px; }
+        .icon-xl { width: 32px; height: 32px; }
+
+        @media (max-width: 900px) {
+            .form-row { grid-template-columns: 1fr; }
+            .checkbox-grid { grid-template-columns: 1fr; }
+            .summary-cards { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <svg style="display:none;">
+        <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></symbol>
+        <symbol id="icon-warning" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
+        <symbol id="icon-clean" viewBox="0 0 24 24"><path d="M19.36 2.72l1.42 1.42-5.72 5.71c1.07 1.54 1.22 3.39.32 4.59L9.01 8.07c1.2-.9 3.05-.75 4.59.32l5.76-5.67zM5.93 17.57c-2.01-2.01-3.24-4.41-3.58-6.65l4.88-2.09 7.44 7.44-2.09 4.88c-2.24-.34-4.64-1.57-6.65-3.58z"/></symbol>
+        <symbol id="icon-scan" viewBox="0 0 24 24"><path d="M9.5 6.5v3h-3v-3h3M11 5H5v6h6V5zm-1.5 9.5v3h-3v-3h3M11 13H5v6h6v-6zm6.5-6.5v3h-3v-3h3M19 5h-6v6h6V5zm-6 8h1.5v1.5H13V13zm1.5 1.5H16V16h-1.5v-1.5zM16 13h1.5v1.5H16V13zm-3 3h1.5v1.5H13V16zm1.5 1.5H16V19h-1.5v-1.5zM16 16h1.5v1.5H16V16zm1.5-1.5H19V16h-1.5v-1.5zm0 3H19V19h-1.5v-1.5zM22 7h-2V4h-3V2h5v5zm-2 15v-3h2v5h-5v-2h3zM2 22h5v-2H4v-3H2v5zM2 2v5h2V4h3V2H2z"/></symbol>
+        <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+        <symbol id="icon-excel" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6zm2-6h2.5l1.5 2.5 1.5-2.5H16l-2.5 3.5L16 20h-2.5l-1.5-2.5-1.5 2.5H8l2.5-3.5L8 14z"/></symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+    </svg>
+
+    <!-- Loading overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loadingText">Processing...</div>
+        <div class="loading-progress"><div class="loading-progress-bar" id="loadingProgress"></div></div>
+    </div>
+
+    <div class="page-container">
+        <!-- Header -->
+        <div class="page-header">
+            <div class="logo-row"><div class="logo-box"><img src="https://github.com/mohamedsillahkanu/gdp-dashboard-2/raw/6c7463b0d5c3be150aafae695a4bcbbd8aeb1499/ICF-SL.jpg" alt="ICF-SL Logo"></div></div>
+            <h3>Informatics Consultancy Firm-Sierra Leone (ICF-SL)</h3>
+            <p class="tagline">Driving Data-Driven Solutions for Health and Development</p>
+            <h1>WRONG REPORTING CLEANER</h1>
+            <p class="subtitle">Define Facility Type Rules | Delete Wrong Values | Download Clean Data</p>
+        </div>
+
+        <!-- Steps -->
+        <div class="steps-bar">
+            <div class="step-item active" id="s1"><div class="step-num">1</div><span>Upload</span></div>
+            <div class="step-line" id="l1"></div>
+            <div class="step-item" id="s2"><div class="step-num">2</div><span>Define Rules</span></div>
+            <div class="step-line" id="l2"></div>
+            <div class="step-item" id="s3"><div class="step-num">3</div><span>Clean & Download</span></div>
+        </div>
+
+        <!-- STEP 1: UPLOAD -->
+        <div class="card" id="uploadSection">
+            <div class="card-inner">
+                <div class="section-hdr"><span class="num">1</span><span class="title">UPLOAD DATA FILE</span></div>
+                <div class="upload-box" id="uploadBox" onclick="document.getElementById('fileInput').click()">
+                    <svg class="icon icon-xl" style="color:#004080;margin-bottom:10px;"><use href="#icon-upload"/></svg>
+                    <h4>Click to Upload Excel or CSV File</h4>
+                    <p>Supported formats: .xlsx, .xls, .csv</p>
+                    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+                    <div class="upload-status" id="uploadStatus"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2: RULES -->
+        <div class="card hidden" id="configSection">
+            <div class="card-inner">
+                <div class="section-hdr"><span class="num">2</span><span class="title">DEFINE WRONG REPORTING RULES</span></div>
+
+                <div class="methodology-box">
+                    <h3><svg class="icon icon-lg"><use href="#icon-warning"/></svg> What is Wrong Reporting?</h3>
+                    <p>Wrong reporting occurs when a <strong>facility type that should NOT report</strong> certain variables has non-zero values for those variables.</p>
+                    <ul>
+                        <li><strong>Example:</strong> A CHC reports "Malaria Admissions" — but CHCs do not have inpatient wards, so this value is <em>wrong/inappropriate</em>.</li>
+                        <li>This tool detects all such entries and <strong>deletes the wrong values</strong> so you can download a clean dataset.</li>
+                    </ul>
+                </div>
+
+                <!-- Column mapping -->
+                <div class="config-card highlight">
+                    <h4><svg class="icon"><use href="#icon-settings"/></svg> COLUMN MAPPING</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>Facility Type Column *</label><select id="facilityTypeCol" class="form-control" onchange="loadFacilityTypes()"><option value="">-- Select --</option></select></div>
+                        <div class="form-group"><label>Facility Name Column (optional)</label><select id="facilityCol" class="form-control"><option value="">-- None --</option></select></div>
+                    </div>
+                </div>
+
+                <!-- Rules -->
+                <div class="config-card warning-card" id="rulesContainer">
+                    <h4><svg class="icon"><use href="#icon-warning"/></svg> FACILITY TYPE → VARIABLES THEY SHOULD NOT REPORT</h4>
+                    <p style="font-size:12px;color:#666;margin-bottom:15px;">For each rule, select facility types and the variables they should <strong>NOT</strong> have values for. You can add multiple rules.</p>
+                    <div id="rulesList"></div>
+                    <div class="add-rule-btn" onclick="addRule()">+ ADD ANOTHER RULE</div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-danger btn-lg" onclick="cleanAndDownload()">
+                        <svg class="icon"><use href="#icon-clean"/></svg> DELETE WRONG VALUES & DOWNLOAD CLEAN DATA
+                    </button>
+                    <button class="btn btn-secondary" onclick="resetAll()"><svg class="icon"><use href="#icon-refresh"/></svg> Start Over</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 3: RESULTS -->
+        <div class="card hidden" id="resultsSection">
+            <div class="card-inner">
+                <div class="section-hdr"><span class="num">3</span><span class="title">CLEANING COMPLETE</span></div>
+
+                <div class="summary-cards">
+                    <div class="summary-card"><div class="value" id="totalRows">0</div><div class="label">Total Rows</div></div>
+                    <div class="summary-card" style="border-color:#dc3545;"><div class="value" style="color:#dc3545;" id="wrongCells">0</div><div class="label">Wrong Values Deleted</div></div>
+                    <div class="summary-card" style="border-color:#ffc107;"><div class="value" style="color:#856404;" id="wrongRows">0</div><div class="label">Rows Affected</div></div>
+                    <div class="summary-card" style="border-color:#28a745;"><div class="value" style="color:#28a745;" id="cleanPct">0%</div><div class="label">Data Now Clean</div></div>
+                </div>
+
+                <!-- Rules applied summary -->
+                <div id="rulesSummary"></div>
+
+                <!-- Wrong entries table -->
+                <div id="wrongTableContainer" class="hidden">
+                    <h4 style="color:#004080;margin:20px 0 10px;">
+                        <svg class="icon icon-lg"><use href="#icon-warning"/></svg> Wrong Values That Were Deleted
+                    </h4>
+                    <div class="table-container" id="wrongTable"></div>
+                </div>
+
+                <div class="button-group" style="margin-top:30px;">
+                    <button class="btn btn-success btn-lg" onclick="downloadExcel()"><svg class="icon"><use href="#icon-excel"/></svg> Download Clean Excel</button>
+                    <button class="btn btn-primary btn-lg" onclick="downloadCSV()"><svg class="icon"><use href="#icon-download"/></svg> Download Clean CSV</button>
+                    <button class="btn btn-secondary btn-lg" onclick="resetAll()"><svg class="icon"><use href="#icon-refresh"/></svg> Start Over</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <p style="margin: 0; font-weight: 700;">National Malaria Control Programme</p>
+            <p>Ministry of Health, Sierra Leone</p>
+            <p style="font-size: 10px;">© 2025 ICF-SL | Wrong Reporting Cleaner v2.0</p>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [], allColumns = [], numericCols = [], facilityTypes = [];
+        let cleanedData = null;
+        let wrongEntries = [];
+        let ruleCounter = 0;
+        let fileName = '';
+
+        // Loading helpers
+        function showLoading(t, p) {
+            document.getElementById('loadingText').textContent = t || 'Processing...';
+            document.getElementById('loadingProgress').style.width = (p || 0) + '%';
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
+
+        // Step bar
+        function updateSteps(step) {
+            for (let i = 1; i <= 3; i++) {
+                let s = document.getElementById('s' + i);
+                let l = document.getElementById('l' + (i - 1));
+                s.classList.remove('active', 'done');
+                if (l) l.classList.remove('done');
+                if (i < step) { s.classList.add('done'); s.querySelector('.step-num').innerHTML = '✓'; if (l) l.classList.add('done'); }
+                else if (i === step) { s.classList.add('active'); s.querySelector('.step-num').textContent = i; }
+                else { s.querySelector('.step-num').textContent = i; }
+            }
+        }
+
+        // File upload
+        document.getElementById('fileInput').onchange = function(e) { if (e.target.files.length) handleFile(e.target.files[0]); };
+
+        function handleFile(file) {
+            let name = file.name.toLowerCase();
+            fileName = file.name;
+            if (!name.endsWith('.csv') && !name.endsWith('.xlsx') && !name.endsWith('.xls')) { alert('Please upload CSV or Excel file'); return; }
+            showLoading('Reading file...', 20);
+            if (name.endsWith('.csv')) {
+                Papa.parse(file, {
+                    header: true, dynamicTyping: true, skipEmptyLines: true,
+                    complete: r => processData(r.data, r.meta.fields || []),
+                    error: e => { hideLoading(); alert(e.message); }
+                });
+            } else {
+                let reader = new FileReader();
+                reader.onload = e => {
+                    try {
+                        let wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        let data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                        processData(data, data.length ? Object.keys(data[0]) : []);
+                    } catch (err) { hideLoading(); alert(err.message); }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        function processData(data, cols) {
+            showLoading('Analyzing columns...', 60);
+            rawData = data;
+            allColumns = cols;
+            numericCols = [];
+            for (let col of cols) {
+                let numCount = 0, total = 0;
+                for (let j = 0; j < Math.min(data.length, 100); j++) {
+                    let v = data[j][col];
+                    if (v !== null && v !== undefined && v !== '') {
+                        total++;
+                        if (typeof v === 'number' || !isNaN(parseFloat(v))) numCount++;
+                    }
+                }
+                if (total > 0 && numCount / total > 0.5) numericCols.push(col);
+            }
+            showLoading('Ready!', 100);
+            setTimeout(() => {
+                document.getElementById('uploadBox').classList.add('loaded');
+                document.getElementById('uploadStatus').className = 'upload-status ok';
+                document.getElementById('uploadStatus').textContent = '✓ Loaded: ' + data.length.toLocaleString() + ' rows × ' + cols.length + ' columns (' + fileName + ')';
+                populateSelectors();
+                addRule();
+                document.getElementById('configSection').classList.remove('hidden');
+                updateSteps(2);
+                hideLoading();
+            }, 200);
+        }
+
+        function populateSelectors() {
+            ['facilityTypeCol', 'facilityCol'].forEach(id => {
+                let sel = document.getElementById(id);
+                sel.innerHTML = '<option value="">-- Select --</option>';
+                allColumns.forEach(col => { sel.innerHTML += '<option value="' + col + '">' + col + '</option>'; });
+            });
+        }
+
+        function loadFacilityTypes() {
+            let facTypeCol = document.getElementById('facilityTypeCol').value;
+            if (!facTypeCol) { facilityTypes = []; return; }
+            let types = new Set();
+            rawData.forEach(row => {
+                let t = row[facTypeCol];
+                if (t !== null && t !== undefined && t !== '') types.add(String(t).trim());
+            });
+            facilityTypes = Array.from(types).sort();
+            document.querySelectorAll('.rule-factype-select').forEach(sel => {
+                let currentVals = Array.from(sel.selectedOptions).map(o => o.value);
+                sel.innerHTML = '<option value="">-- Select Facility Type --</option>';
+                facilityTypes.forEach(ft => { sel.innerHTML += '<option value="' + ft + '"' + (currentVals.includes(ft) ? ' selected' : '') + '>' + ft + '</option>'; });
+            });
+        }
+
+        // Rule management
+        function addRule() {
+            ruleCounter++;
+            let ruleId = 'rule_' + ruleCounter;
+            let div = document.createElement('div');
+            div.className = 'rule-card';
+            div.id = ruleId;
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+                    <h5 style="margin:0;">Rule #${ruleCounter}</h5>
+                    <button class="remove-rule-btn" onclick="removeRule('${ruleId}')"><svg class="icon" style="width:14px;height:14px;fill:#fff;"><use href="#icon-delete"/></svg> Remove</button>
+                </div>
+                <div class="form-group">
+                    <label>Facility Type(s) that should NOT report:</label>
+                    <select class="form-control rule-factype-select" id="${ruleId}_facTypes" multiple style="min-height:100px;">
+                        ${facilityTypes.map(ft => '<option value="' + ft + '">' + ft + '</option>').join('')}
+                    </select>
+                    <p style="font-size:10px;color:#666;margin-top:4px;">Hold Ctrl/Cmd to select multiple</p>
+                </div>
+                <div class="form-group">
+                    <label>Variables they should NOT have values for:</label>
+                    <div class="checkbox-grid" id="${ruleId}_vars">
+                        ${numericCols.map((col, idx) => `
+                            <div class="checkbox-item" onclick="toggleCB(this)">
+                                <input type="checkbox" id="${ruleId}_v${idx}" value="${col}">
+                                <label for="${ruleId}_v${idx}">${col}</label>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            document.getElementById('rulesList').appendChild(div);
+        }
+
+        function removeRule(id) { let el = document.getElementById(id); if (el) el.remove(); }
+
+        function toggleCB(item) {
+            let cb = item.querySelector('input[type="checkbox"]');
+            if (event.target.tagName !== 'INPUT') cb.checked = !cb.checked;
+            item.classList.toggle('selected', cb.checked);
+        }
+
+        function collectRules() {
+            let rules = [];
+            document.querySelectorAll('.rule-card').forEach(card => {
+                let facTypeSelect = card.querySelector('.rule-factype-select');
+                let selectedTypes = Array.from(facTypeSelect.selectedOptions).map(o => o.value);
+                let selectedVars = Array.from(card.querySelectorAll('.checkbox-grid input:checked')).map(cb => cb.value);
+                if (selectedTypes.length > 0 && selectedVars.length > 0) {
+                    rules.push({ facilityTypes: selectedTypes, variables: selectedVars });
+                }
+            });
+            return rules;
+        }
+
+        // ============ CLEAN & DOWNLOAD ============
+
+        function cleanAndDownload() {
+            let facilityTypeCol = document.getElementById('facilityTypeCol').value;
+            let facilityCol = document.getElementById('facilityCol').value;
+
+            if (!facilityTypeCol) { alert('Please select the Facility Type column.'); return; }
+
+            let rules = collectRules();
+            if (rules.length === 0) { alert('Please configure at least one rule: select facility types and variables.'); return; }
+
+            showLoading('Detecting wrong entries...', 20);
+            updateSteps(3);
+
+            setTimeout(() => {
+                try {
+                    wrongEntries = [];
+                    let wrongRowSet = new Set();
+
+                    // Deep copy data
+                    cleanedData = rawData.map(row => ({ ...row }));
+
+                    // Detect & delete wrong values
+                    cleanedData.forEach((row, rowIdx) => {
+                        let facType = String(row[facilityTypeCol] || '').trim();
+
+                        rules.forEach((rule, ruleIdx) => {
+                            if (rule.facilityTypes.includes(facType)) {
+                                rule.variables.forEach(varName => {
+                                    let val = rawData[rowIdx][varName];
+                                    let numVal = parseFloat(val);
+                                    if (val !== null && val !== undefined && val !== '' && !isNaN(numVal) && numVal > 0) {
+                                        wrongEntries.push({
+                                            rowIndex: rowIdx,
+                                            facility: facilityCol ? (rawData[rowIdx][facilityCol] || '') : '',
+                                            facilityType: facType,
+                                            variable: varName,
+                                            wrongValue: numVal,
+                                            ruleIndex: ruleIdx + 1
+                                        });
+                                        wrongRowSet.add(rowIdx);
+                                        // DELETE the value (set to blank)
+                                        row[varName] = '';
+                                    }
+                                });
+                            }
+                        });
+                    });
+
+                    showLoading('Building results...', 70);
+
+                    // Display results
+                    let totalRows = rawData.length;
+                    let wrongCells = wrongEntries.length;
+                    let wrongRows = wrongRowSet.size;
+
+                    document.getElementById('totalRows').textContent = totalRows.toLocaleString();
+                    document.getElementById('wrongCells').textContent = wrongCells.toLocaleString();
+                    document.getElementById('wrongRows').textContent = wrongRows.toLocaleString();
+                    document.getElementById('cleanPct').textContent = '100%';
+
+                    // Rules summary
+                    let rulesHtml = '';
+                    rules.forEach((rule, idx) => {
+                        let count = wrongEntries.filter(e => e.ruleIndex === idx + 1).length;
+                        rulesHtml += '<div class="alert alert-info" style="flex-direction:column;align-items:flex-start;">';
+                        rulesHtml += '<strong>Rule #' + (idx + 1) + ':</strong> <span style="color:#dc3545;font-weight:700;">[' + rule.facilityTypes.join(', ') + ']</span> should NOT report: <span style="color:#004080;font-weight:700;">' + rule.variables.join(', ') + '</span>';
+                        rulesHtml += '<span style="font-size:11px;margin-top:5px;">→ <strong>' + count + '</strong> wrong values deleted</span>';
+                        rulesHtml += '</div>';
+                    });
+                    document.getElementById('rulesSummary').innerHTML = rulesHtml;
+
+                    // Wrong entries table (show first 500)
+                    if (wrongEntries.length > 0) {
+                        let showFacility = facilityCol ? true : false;
+                        let tableHtml = '<table class="data-table"><thead><tr><th>#</th><th>Row</th>';
+                        if (showFacility) tableHtml += '<th>Facility</th>';
+                        tableHtml += '<th>Facility Type</th><th>Variable</th><th>Deleted Value</th><th>Rule</th></tr></thead><tbody>';
+                        let limit = Math.min(wrongEntries.length, 500);
+                        for (let i = 0; i < limit; i++) {
+                            let e = wrongEntries[i];
+                            tableHtml += '<tr><td>' + (i + 1) + '</td><td>' + (e.rowIndex + 1) + '</td>';
+                            if (showFacility) tableHtml += '<td>' + e.facility + '</td>';
+                            tableHtml += '<td>' + e.facilityType + '</td><td>' + e.variable + '</td><td style="color:#dc3545;font-weight:700;">' + e.wrongValue + '</td><td>#' + e.ruleIndex + '</td></tr>';
+                        }
+                        tableHtml += '</tbody></table>';
+                        if (wrongEntries.length > 500) tableHtml += '<p style="font-size:11px;color:#666;margin-top:8px;">Showing first 500 of ' + wrongEntries.length.toLocaleString() + ' entries</p>';
+                        document.getElementById('wrongTable').innerHTML = tableHtml;
+                        document.getElementById('wrongTableContainer').classList.remove('hidden');
+                    } else {
+                        document.getElementById('wrongTableContainer').classList.add('hidden');
+                    }
+
+                    document.getElementById('resultsSection').classList.remove('hidden');
+                    hideLoading();
+                    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+
+                    // Auto-download Excel
+                    setTimeout(() => downloadExcel(), 500);
+
+                } catch (err) {
+                    hideLoading();
+                    alert('Error: ' + err.message);
+                    console.error(err);
+                }
+            }, 100);
+        }
+
+        function downloadExcel() {
+            if (!cleanedData) return;
+            showLoading('Saving Excel...', 50);
+            setTimeout(() => {
+                try {
+                    let wb = XLSX.utils.book_new();
+                    let ws = XLSX.utils.json_to_sheet(cleanedData);
+                    XLSX.utils.book_append_sheet(wb, ws, 'Clean Data');
+
+                    // Add summary sheet
+                    let summaryData = wrongEntries.map((e, i) => ({
+                        '#': i + 1,
+                        'Row': e.rowIndex + 1,
+                        'Facility': e.facility,
+                        'Facility Type': e.facilityType,
+                        'Variable': e.variable,
+                        'Deleted Value': e.wrongValue,
+                        'Rule #': e.ruleIndex
+                    }));
+                    if (summaryData.length > 0) {
+                        let ws2 = XLSX.utils.json_to_sheet(summaryData);
+                        XLSX.utils.book_append_sheet(wb, ws2, 'Deleted Values Log');
+                    }
+
+                    let baseName = fileName.replace(/\.[^/.]+$/, '');
+                    XLSX.writeFile(wb, baseName + '_CLEANED_' + new Date().toISOString().split('T')[0] + '.xlsx');
+                    hideLoading();
+                } catch (err) { hideLoading(); alert('Error: ' + err.message); }
+            }, 100);
+        }
+
+        function downloadCSV() {
+            if (!cleanedData) return;
+            showLoading('Saving CSV...', 50);
+            setTimeout(() => {
+                try {
+                    let csv = Papa.unparse(cleanedData);
+                    let blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    let a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    let baseName = fileName.replace(/\.[^/.]+$/, '');
+                    a.download = baseName + '_CLEANED_' + new Date().toISOString().split('T')[0] + '.csv';
+                    a.click();
+                    hideLoading();
+                } catch (err) { hideLoading(); alert('Error: ' + err.message); }
+            }, 100);
+        }
+
+        function resetAll() {
+            rawData = []; allColumns = []; numericCols = []; facilityTypes = [];
+            cleanedData = null; wrongEntries = [];
+            ruleCounter = 0;
+            document.getElementById('uploadBox').classList.remove('loaded');
+            document.getElementById('uploadStatus').textContent = '';
+            document.getElementById('uploadStatus').className = 'upload-status';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('configSection').classList.add('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('rulesList').innerHTML = '';
+            updateSteps(1);
+        }
+    </script>
+</body>
+</html>
